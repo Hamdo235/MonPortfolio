@@ -141,6 +141,12 @@ section{position:relative;z-index:1;padding:90px 60px;max-width:1200px;margin:0 
 .fg input::placeholder,.fg textarea::placeholder{color:rgba(200,200,232,0.25);}
 .fsub{width:100%;background:linear-gradient(135deg,var(--cyan),var(--purple));color:#000;border:none;padding:13px;border-radius:10px;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;cursor:pointer;transition:all 0.25s;}
 .fsub:hover{transform:translateY(-2px);opacity:0.9;}
+.fsub:disabled{opacity:0.6;cursor:wait;transform:none;}
+.form-msg{margin-top:14px;padding:12px 16px;border-radius:10px;font-size:13px;font-family:'JetBrains Mono',monospace;display:none;}
+.form-msg.show{display:block;animation:fmIn 0.3s ease-out;}
+.form-msg.ok{background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.4);color:var(--cyan);}
+.form-msg.err{background:rgba(255,80,80,0.08);border:1px solid rgba(255,80,80,0.4);color:#ff8080;}
+@keyframes fmIn{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
 
 footer{position:relative;z-index:1;background:var(--surface);border-top:1px solid var(--border);text-align:center;padding:36px;font-size:13px;color:rgba(200,200,232,0.35);}
 footer span{color:var(--cyan);}
@@ -392,10 +398,20 @@ footer span{color:var(--cyan);}
     </div>
     <div class="reveal-r">
       <div class="form-title">Envoyer un message</div>
-      <div class="frow"><div class="fg"><input type="text" placeholder="Votre nom"></div><div class="fg"><input type="email" placeholder="Votre email"></div></div>
-      <div class="fg"><input type="text" placeholder="Sujet"></div>
-      <div class="fg"><textarea placeholder="Votre message..."></textarea></div>
-      <button class="fsub">Envoyer le message ✉️</button>
+      <form id="contact-form" action="https://api.web3forms.com/submit" method="POST">
+        <input type="hidden" name="access_key" value="fdc88838-5dac-4dda-9849-9a637376144a">
+        <input type="hidden" name="from_name" value="Portfolio Yakhoub">
+        <input type="hidden" name="subject" value="Nouveau message depuis ton portfolio">
+        <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off">
+        <div class="frow">
+          <div class="fg"><input type="text" name="name" placeholder="Votre nom" required minlength="2" maxlength="80"></div>
+          <div class="fg"><input type="email" name="email" placeholder="Votre email" required></div>
+        </div>
+        <div class="fg"><input type="text" name="user_subject" placeholder="Sujet" required minlength="2" maxlength="120"></div>
+        <div class="fg"><textarea name="message" placeholder="Votre message..." required minlength="10" maxlength="3000"></textarea></div>
+        <button type="submit" class="fsub">Envoyer le message ✉️</button>
+        <div id="form-msg" class="form-msg"></div>
+      </form>
     </div>
   </div>
 </section>
@@ -573,6 +589,54 @@ if(window.matchMedia('(hover:hover)').matches){
     heroContent.style.transform=`translate(${x}px,${y}px)`;
   });
 }
+
+/* ===== CONTACT FORM (Web3Forms AJAX submit) ===== */
+(function(){
+  const form=document.getElementById('contact-form');
+  if(!form)return;
+  const msgBox=document.getElementById('form-msg');
+  const btn=form.querySelector('.fsub');
+  const btnDefault=btn.textContent;
+
+  function showMsg(type,text){
+    msgBox.className='form-msg show '+type;
+    msgBox.textContent=text;
+  }
+
+  form.addEventListener('submit',async(e)=>{
+    e.preventDefault();
+    msgBox.className='form-msg';
+    msgBox.textContent='';
+
+    const data=new FormData(form);
+    const userSubject=(data.get('user_subject')||'').toString().trim();
+    if(userSubject){data.set('subject','Portfolio · '+userSubject);}
+
+    btn.disabled=true;
+    btn.textContent='Envoi en cours…';
+
+    try{
+      const json=Object.fromEntries(data.entries());
+      const res=await fetch('https://api.web3forms.com/submit',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify(json)
+      });
+      const out=await res.json();
+      if(res.ok && out.success){
+        showMsg('ok','✅ Message envoyé ! Je te réponds très vite.');
+        form.reset();
+      }else{
+        showMsg('err','❌ Erreur : '+(out.message||'envoi impossible. Réessaie ou écris-moi à yakhoubmahamat235@gmail.com'));
+      }
+    }catch(err){
+      showMsg('err','❌ Pas de connexion. Vérifie ton réseau ou écris-moi à yakhoubmahamat235@gmail.com');
+    }finally{
+      btn.disabled=false;
+      btn.textContent=btnDefault;
+    }
+  });
+})();
 
 </script>
 </body>
